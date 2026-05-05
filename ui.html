@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini IDS Dashboard - DANIYAL SAQIB</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f5f7fb;
+        color: #1f2937;
+      }
+      .container {
+        max-width: 1000px;
+        margin: 20px auto;
+        padding: 0 16px 24px;
+      }
+      .header {
+        background: #111827;
+        color: #fff;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: #fff;
+        border-radius: 10px;
+        padding: 14px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+      h2, h3 {
+        margin: 0 0 10px;
+      }
+      ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th, td {
+        text-align: left;
+        padding: 8px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .risk-high {
+        color: #b91c1c;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const loginLogs = [
+        { username: "ali", ip: "192.168.1.2", status: "failed" },
+        { username: "sara", ip: "192.168.1.3", status: "success" },
+        { username: "ali", ip: "192.168.1.2", status: "failed" },
+        { username: "john", ip: "10.0.0.5", status: "failed" },
+        { username: "ali", ip: "192.168.1.2", status: "failed" },
+        { username: "sara", ip: "192.168.1.4", status: "failed" },
+        { username: "john", ip: "10.0.0.5", status: "success" },
+        { username: "mike", ip: "172.16.0.2", status: "failed" },
+        { username: "mike", ip: "172.16.0.2", status: "failed" },
+        { username: "mike", ip: "172.16.0.2", status: "failed" },
+        { username: "sara", ip: "192.168.1.4", status: "success" },
+      ];
+
+      const buildUserStats = (logs) =>
+        logs.reduce((stats, { username, ip, status }) => {
+          if (!stats[username]) {
+            stats[username] = { attempts: 0, success: 0, failed: 0, ips: new Set() };
+          }
+          stats[username].attempts += 1;
+          stats[username].ips.add(ip);
+          if (status === "success") stats[username].success += 1;
+          if (status === "failed") stats[username].failed += 1;
+          return stats;
+        }, {});
+
+      const getTotalLogins = (logs) => ({
+        success: logs.filter(({ status }) => status === "success").length,
+        failed: logs.filter(({ status }) => status === "failed").length,
+      });
+
+      const detectSuspiciousUsers = (userStats) => {
+        const suspicious = {};
+        Object.entries(userStats).forEach(([username, stats]) => {
+          const reasons = [];
+          if (stats.failed >= 3) reasons.push("Brute Force Suspect");
+          if (stats.ips.size > 1) reasons.push("IP Hopping Suspect");
+          if (reasons.length) suspicious[username] = reasons;
+        });
+        return suspicious;
+      };
+
+      const calculateRiskScores = (userStats) => {
+        const scores = {};
+        Object.entries(userStats).forEach(([username, stats]) => {
+          const ipChangeScore = stats.ips.size > 1 ? 3 : 0;
+          scores[username] = stats.failed * 2 + stats.success + ipChangeScore;
+        });
+        return scores;
+      };
+
+      const getTopRiskUsers = (riskScores, topN = 2) =>
+        Object.entries(riskScores).sort((a, b) => b[1] - a[1]).slice(0, topN);
+
+      const App = () => {
+        const userStats = buildUserStats(loginLogs);
+        const totals = getTotalLogins(loginLogs);
+        const suspiciousUsers = detectSuspiciousUsers(userStats);
+        const riskScores = calculateRiskScores(userStats);
+        const topRiskUsers = getTopRiskUsers(riskScores, 2);
+
+        return (
+          <div className="container">
+            <div className="header">
+              <h2>Mini Intrusion Detection System (IDS)</h2>
+              <div>Student: DANIYAL SAQIB | Roll No: f2023266481</div>
+            </div>
+
+            <div className="grid">
+              <div className="card">
+                <h3>Log Analysis</h3>
+                <p>Total Success Logins: <strong>{totals.success}</strong></p>
+                <p>Total Failed Logins: <strong>{totals.failed}</strong></p>
+              </div>
+              <div className="card">
+                <h3>Top 2 High Risk Users</h3>
+                <ul>
+                  {topRiskUsers.map(([user, score], i) => (
+                    <li key={user} className={i === 0 ? "risk-high" : ""}>
+                      {i + 1}. {user} ({score})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="card">
+                <h3>Recommended Actions</h3>
+                <ul>
+                  <li>Lock accounts after 3 failed attempts</li>
+                  <li>Implement Multi-Factor Authentication</li>
+                  <li>Monitor suspicious IP addresses</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="card" style={{ marginTop: "12px" }}>
+              <h3>Login Attempts Per User</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Attempts</th>
+                    <th>Success</th>
+                    <th>Failed</th>
+                    <th>Distinct IPs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(userStats).map(([user, stats]) => (
+                    <tr key={user}>
+                      <td>{user}</td>
+                      <td>{stats.attempts}</td>
+                      <td>{stats.success}</td>
+                      <td>{stats.failed}</td>
+                      <td>{stats.ips.size}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="card" style={{ marginTop: "12px" }}>
+              <h3>Suspicious Users Detected</h3>
+              <ul>
+                {Object.entries(suspiciousUsers).map(([user, reasons]) =>
+                  reasons.map((reason) => <li key={`${user}-${reason}`}>{user} -> {reason}</li>)
+                )}
+              </ul>
+            </div>
+
+            <div className="card" style={{ marginTop: "12px" }}>
+              <h3>User Risk Scores</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Risk Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(riskScores).map(([user, score]) => (
+                    <tr key={user}>
+                      <td>{user}</td>
+                      <td>{score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>

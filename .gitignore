@@ -1,0 +1,4 @@
+ids-react/node_modules/
+ids-react/dist/
+ids-react/.vite/
+*.log
